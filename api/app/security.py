@@ -1,20 +1,29 @@
 from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
+
+import bcrypt
 import jwt
-from fastapi import Depends, HTTPException, Header
+from fastapi import Depends, Header, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.config import get_settings
 from app.db import get_db
 from app.models import Membership, User
 
 
 def hash_password(password: str) -> str:
-    return hashlib.sha256(f"saas::{password}".encode()).hexdigest()
+    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 
 
 def verify_password(password: str, password_hash: str) -> bool:
-    return hmac.compare_digest(hash_password(password), password_hash)
+    if password_hash.startswith("$2"):
+        try:
+            return bcrypt.checkpw(password.encode("utf-8"), password_hash.encode("utf-8"))
+        except ValueError:
+            return False
+    legacy = hashlib.sha256(f"saas::{password}".encode()).hexdigest()
+    return hmac.compare_digest(legacy, password_hash)
 
 
 def create_token(user_id: int) -> str:

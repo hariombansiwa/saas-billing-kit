@@ -1,11 +1,12 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.db import get_db
 from app.models import Membership, Organization, User
 from app.schemas import CheckoutIn
 from app.security import current_user, require_role
-from app.services.stripe_stub import create_checkout_session, create_portal_session
+from app.services.stripe_stub import create_checkout_session, create_portal_session, verify_webhook_signature
 
 router = APIRouter(prefix="/api/v1/billing", tags=["billing"])
 
@@ -44,7 +45,18 @@ async def portal(org_id: int, user: User = Depends(current_user), db: AsyncSessi
 
 
 @router.post("/webhook")
-async def stripe_webhook(payload: dict) -> dict:
-    # Stub: verify signature with STRIPE_WEBHOOK_SECRET in production
-    event_type = payload.get("type", "unknown")
-    return {"received": True, "type": event_type}
+async def stripe_webhook(
+    request: Request,
+    stripe_signature: str | None = Header(default=None, alias="Stripe-Signature"),
+) -> dict:
+    import json as _json
+
+    raw = await request.body()
+    if not verify_webhook_signature(raw, stripe_signature):
+        raise HTTPException(400, "Invalid webhook signature")
+    try:
+        payload = _json.loads(raw.decode("utf-8") or "{}")
+    except Exception:
+        payload = {}
+    event_type = payload.get("type", "unknown") if isinstance(payload, dict) else "unknown"
+    return {"received": True, "type": event_type, "verified": True}

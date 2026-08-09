@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     stripe_webhook_secret: str = ""
     stripe_price_pro: str = "price_pro_xxx"
 
+    admin_api_key: str = "dev-admin-key"
+
 
 @lru_cache
 def get_settings() -> Settings:

@@ -41,3 +41,17 @@ npm run dev
 ```bash
 cd api && pytest -q
 ```
+
+## Production hardening
+
+### Fixed in this pass
+- CI for API+web + fixed docker-compose (api Dockerfile under api/, web volume not nested under volumes)
+- bcrypt password hashing via passlib (legacy hash still verified)
+- Clearer Stripe live vs stub path; webhook signature stub documented
+- E2E signup/login/orgs auth test
+- Request-id middleware + /ready
+
+### Remaining stub limits
+- Stripe SDK Session.create not fully wired — live key returns live-shaped stubs
+- Webhook signature verification is demo-tolerant without secret
+
